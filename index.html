@@ -556,7 +556,17 @@ function groupAlert(obs,opts){
     if(!list.length){$('out').innerHTML='<p class="empty">The recent sightings have no map positions, so no route can be planned.</p>';return;}
     const P=st.plan;let note='';
     let cur=list.find(x=>x.c.key===P.county);
-    if(!cur){if(P.county)note='No sightings with a map position in '+esc(P.countyName||'that county')+' County in the last '+RECENT_DAYS+' days.';cur=list[0];P.county=cur.c.key;P.start=null;P.picked=null;}
+    if(!cur&&P.county){
+      // The county you asked for has nothing recent. Say so instead of showing a different county.
+      const mine=obs.filter(o=>keyCounty(o.county)===P.county&&o.iso).sort((x,y)=>y.iso.localeCompare(x.iso));
+      const nm=(mine[0]&&mine[0].county)||P.countyName||'That';
+      $('out').innerHTML='<div class="plan"><div class="feat"><b>'+esc(nm)+' County has no sightings in the last '+RECENT_DAYS+' days</b>'+
+        '<span class="hint">'+(mine.length?'The newest one in your alert is from '+esc(fmt(mine[0].dt))+', which is outside the window.':'Your alert has nothing for this county.')+' Pick another county, or load a fresh alert PDF.</span></div>'+
+        '<label class="hint pl">County <select id="pcounty"><option value="" disabled selected>'+esc(nm)+' County (none recent)</option>'+list.map(x=>'<option value="'+esc(x.c.key)+'">'+esc(x.c.name)+' ('+x.n+' species)</option>').join('')+'</select></label></div>';
+      $('pcounty').addEventListener('change',e=>{P.county=e.target.value;P.start=null;P.picked=null;render();});
+      return;
+    }
+    if(!cur){cur=list[0];P.county=cur.c.key;P.start=null;P.picked=null;}
     const stops=cur.stops;const by=new Map(stops.map(s=>[s.id,s]));
     if(!P.start||!by.has(P.start)){
       P.start=[...stops].sort((a,b)=>b.codes.size-a.codes.size||a.name.localeCompare(b.name))[0].id;P.picked=null;
